@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena Harness</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #5f6b7a; --border: #dde2e8;
+    --accent: #3b5bdb; --accent-text: #ffffff; --ok: #2b8a3e; --err: #c92a2a; --warn: #b26b00;
+    --code: #f1f3f5; --shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --panel: #1a1e24; --text: #e6e9ee; --muted: #9aa5b4; --border: #2c323b;
+      --accent: #748ffc; --accent-text: #0b0d10; --ok: #51cf66; --err: #ff6b6b; --warn: #fcc419;
+      --code: #232830; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: 0; padding: 6px 12px; border-radius: 6px; color: var(--muted); font: inherit; cursor: pointer; }
+  nav button.active { background: var(--code); color: var(--text); font-weight: 600; }
+  .keybadge { margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); cursor: pointer; background: none; color: inherit; font-family: inherit; }
+  .keybadge.ok { color: var(--ok); border-color: currentColor; }
+  .keybadge.missing { color: var(--err); border-color: currentColor; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  section { display: none; }
+  section.active { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px 16px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 400; }
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit;
+  }
+  textarea { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); font-weight: 500; margin: 0; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .field { margin-bottom: 14px; }
+  button.primary, button.secondary { padding: 8px 16px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-text); }
+  button.secondary { background: none; color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .output { white-space: pre-wrap; word-break: break-word; background: var(--code); border-radius: 8px; padding: 14px; min-height: 80px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .error { color: var(--err); }
+  .okc { color: var(--ok); }
+  .muted { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: var(--code); }
+  .models-pick { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--bg); columns: 2 220px; }
+  .models-pick label { font-weight: 400; color: var(--text); font-size: 13px; margin: 2px 0; display: flex; gap: 6px; align-items: center; break-inside: avoid; }
+  .owner { font-size: 11px; color: var(--muted); }
+  progress { width: 100%; height: 8px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--code); }
+  .pill.ok { color: var(--ok); } .pill.err { color: var(--err); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Arena Harness</h1>
+  <nav>
+    <button data-tab="ask" class="active">Ask</button>
+    <button data-tab="run">Run suite</button>
+    <button data-tab="models">Models</button>
+    <button data-tab="history">History</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <button class="keybadge" id="keybadge" title="API key status">checking key…</button>
+</header>
+
+<main>
+<!-- ============================== ASK ============================== -->
+<section id="tab-ask" class="active">
+  <div class="panel">
+    <h2>Ask one prompt</h2>
+    <div class="grid">
+      <div><label for="ask-model">Model</label><input type="text" id="ask-model" list="model-list" value="arena-auto"></div>
+      <div><label for="ask-api">API format</label>
+        <select id="ask-api">
+          <option value="chat">chat (OpenAI Chat Completions)</option>
+          <option value="messages">messages (Anthropic Messages)</option>
+          <option value="responses">responses (OpenAI Responses)</option>
+        </select></div>
+      <div><label for="ask-max">Max tokens</label><input type="number" id="ask-max" value="1024" min="1"></div>
+      <div style="align-self:end"><label class="check"><input type="checkbox" id="ask-stream" checked> Stream tokens</label>
+        <div class="hint" id="ask-stream-hint"></div></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label for="ask-system">System prompt <span class="hint">(optional)</span></label>
+      <textarea id="ask-system" rows="2" placeholder="e.g. Be brief."></textarea></div>
+    <div class="field"><label for="ask-prompt">Prompt</label>
+      <textarea id="ask-prompt" rows="5" placeholder="Ask something…"></textarea>
+      <div class="hint">Ctrl+Enter to send</div></div>
+    <div class="row"><button class="primary" id="ask-go">Send</button><span id="ask-status" class="muted"></span></div>
+  </div>
+  <div class="panel">
+    <h2>Response</h2>
+    <div class="output" id="ask-out"></div>
+    <div class="meta" id="ask-meta"></div>
+  </div>
+</section>
+
+<!-- ============================== RUN ============================== -->
+<section id="tab-run">
+  <div class="panel">
+    <h2>Run a prompt suite across models</h2>
+    <div class="split">
+      <div>
+        <div class="field"><label for="run-file">Prompt file <span class="hint">(from the prompts folder)</span></label>
+          <select id="run-file"></select></div>
+        <div class="field"><label for="run-text">Prompts (JSONL, editable)</label>
+          <textarea id="run-text" rows="10" spellcheck="false"></textarea>
+          <div class="hint">One per line: {"id", "prompt", "system", "max_tokens", "expect"}. A plain-text line is also a prompt. # lines are comments.</div></div>
+      </div>
+      <div>
+        <div class="field"><label>Models <span class="hint" id="run-model-count"></span></label>
+          <input type="text" id="run-model-filter" placeholder="Filter models…" style="margin-bottom:6px">
+          <div class="models-pick" id="run-models"><span class="muted">Load models from the Models tab or set your key.</span></div>
+          <div class="row" style="margin-top:6px">
+            <input type="text" id="run-model-extra" placeholder="Add model id manually" style="flex:1">
+            <button class="secondary" id="run-model-add">Add</button>
+          </div></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div><label for="run-api">API format</label>
+        <select id="run-api"><option value="chat">chat</option><option value="messages">messages</option><option value="responses">responses</option></select></div>
+      <div><label for="run-max">Max tokens <span class="hint">(default per prompt)</span></label><input type="number" id="run-max" value="1024" min="1"></div>
+      <div><label for="run-repeat">Repeat</label><input type="number" id="run-repeat" value="1" min="1"></div>
+      <div><label for="run-conc">Concurrency</label><input type="number" id="run-conc" value="2" min="1" max="32">
+        <div class="hint">All keys share one rate limit.</div></div>
+      <div><label for="run-out">Output folder</label><input type="text" id="run-out" placeholder="runs"></div>
+      <div style="align-self:center"><label class="check"><input type="checkbox" id="run-stream"> Stream (measures time to first token)</label></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="run-go">Run</button>
+      <button class="secondary" id="run-stop" disabled>Stop</button>
+      <span id="run-status" class="muted"></span>
+    </div>
+    <div style="margin-top:10px"><progress id="run-progress" value="0" max="1" hidden></progress></div>
+  </div>
+  <div class="panel" id="run-summary-panel" hidden>
+    <h2>Summary</h2>
+    <table id="run-summary"></table>
+    <div class="hint" id="run-outpath"></div>
+  </div>
+  <div class="panel" id="run-rows-panel" hidden>
+    <h2>Calls <span class="hint">(click a row to see the reply)</span></h2>
+    <table id="run-rows"></table>
+  </div>
+</section>
+
+<!-- ============================== MODELS ============================== -->
+<section id="tab-models">
+  <div class="panel">
+    <h2>Models your key can call</h2>
+    <div class="row" style="margin-bottom:12px">
+      <button class="primary" id="models-load">Load models</button>
+      <input type="text" id="models-filter" placeholder="Filter…" style="max-width:260px">
+      <span id="models-status" class="muted"></span>
+    </div>
+    <table id="models-table"></table>
+  </div>
+</section>
+
+<!-- ============================== HISTORY ============================== -->
+<section id="tab-history">
+  <div class="panel">
+    <h2>Past runs</h2>
+    <div class="row" style="margin-bottom:12px"><button class="secondary" id="hist-refresh">Refresh</button><span class="hint" id="hist-dir"></span></div>
+    <table id="hist-list"></table>
+  </div>
+  <div class="panel" id="hist-detail" hidden>
+    <h2 id="hist-title"></h2>
+    <table id="hist-summary"></table>
+    <h2 style="margin-top:18px">Calls</h2>
+    <table id="hist-rows"></table>
+  </div>
+</section>
+
+<!-- ============================== SETTINGS ============================== -->
+<section id="tab-settings">
+  <div class="panel">
+    <h2>API key</h2>
+    <p class="muted" id="key-current" style="margin-top:0"></p>
+    <div class="field"><label for="key-input">Arena API key</label>
+      <input type="password" id="key-input" autocomplete="off" placeholder="Paste your key">
+      <div class="hint">Create one at platform.arena.ai → API Keys. The key stays on this computer and is never shown again in this page.</div></div>
+    <div class="field" id="persist-wrap"><label class="check"><input type="checkbox" id="key-persist" checked> Save to my Windows user environment (ARENA_API_KEY) so the CLI and new terminals use it too</label></div>
+    <div class="row">
+      <button class="primary" id="key-save">Save key</button>
+      <button class="secondary" id="key-test">Test key</button>
+      <button class="secondary" id="key-clear">Forget key</button>
+      <span id="key-status" class="muted"></span>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Connection</h2>
+    <div class="field"><label for="base-url">Base URL</label>
+      <input type="text" id="base-url" placeholder="https://api.arena.ai">
+      <div class="hint">Leave as https://api.arena.ai unless you're pointing at a mock or proxy.</div></div>
+    <div class="row"><button class="secondary" id="base-save">Save</button><span id="base-status" class="muted"></span></div>
+  </div>
+</section>
+</main>
+
+<datalist id="model-list"></datalist>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+let MODELS = [];
+let status = {};
+
+// ------------------------------------------------------------ helpers
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", "X-Harness-Token": TOKEN, ...(opts.headers || {}) },
+  });
+  return res;
+}
+async function apiJSON(path, opts) {
+  const res = await api(path, opts);
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok && !data.error) data.error = `HTTP ${res.status}`;
+  return data;
+}
+async function* ndjson(res) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line) yield JSON.parse(line);
+    }
+  }
+  if (buf.trim()) yield JSON.parse(buf);
+}
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? "–" : Number(n).toFixed(d));
+const save = (k, v) => localStorage.setItem("arena." + k, JSON.stringify(v));
+const load = (k, d) => { try { const v = localStorage.getItem("arena." + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+
+// ------------------------------------------------------------ tabs
+document.querySelectorAll("nav button").forEach((b) =>
+  b.addEventListener("click", () => showTab(b.dataset.tab)));
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + name));
+  if (name === "history") loadHistory();
+  save("tab", name);
+  history.replaceState(null, "", "#" + name);
+}
+$("keybadge").addEventListener("click", () => showTab("settings"));
+
+// ------------------------------------------------------------ status / key
+async function refreshStatus() {
+  status = await apiJSON("/api/status");
+  const b = $("keybadge");
+  if (status.key_set) { b.textContent = "key " + status.key_hint; b.className = "keybadge ok"; }
+  else { b.textContent = "no API key"; b.className = "keybadge missing"; }
+  $("key-current").textContent = status.key_set
+    ? `A key ending ${status.key_hint} is in use (from: ${status.key_source}).`
+    : "No key is set. Paste one below.";
+  $("base-url").value = status.base_url || "";
+  $("persist-wrap").hidden = !status.windows;
+}
+$("key-save").addEventListener("click", async () => {
+  const key = $("key-input").value.trim();
+  if (!key) { $("key-status").textContent = "Paste a key first."; return; }
+  $("key-status").textContent = "Saving…";
+  const r = await apiJSON("/api/settings", { method: "POST", body: JSON.stringify({ key, persist: $("key-persist").checked && status.windows }) });
+  $("key-input").value = "";
+  if (r.error) { $("key-status").textContent = r.error; $("key-status").className = "error"; return; }
+  $("key-status").className = "muted";
+  $("key-status").textContent = "Saved. Testing…";
+  await refreshStatus();
+  testKey();
+});
+async function testKey() {
+  $("key-status").className = "muted";
+  $("key-status").textContent = "Testing…";
+  const r = await apiJSON("/api/test-key", { method: "POST" });
+  if (r.ok) { $("key-status").className = "okc"; $("key-status").textContent = `Works. ${r.models} models available.`; loadModels(); }
+  else { $("key-status").className = "error"; $("key-status").textContent = r.error || "Failed."; }
+}
+$("key-test").addEventListener("click", testKey);
+$("key-clear").addEventListener("click", async () => {
+  const persist = status.windows && $("key-persist").checked;
+  await apiJSON("/api/settings", { method: "POST", body: JSON.stringify({ clear_key: true, persist }) });
+  $("key-status").className = "muted";
+  $("key-status").textContent = persist ? "Forgotten, and removed from your Windows user environment." : "Forgotten for this session.";
+  refreshStatus();
+});
+$("base-save").addEventListener("click", async () => {
+  await apiJSON("/api/settings", { method: "POST", body: JSON.stringify({ base_url: $("base-url").value.trim() }) });
+  $("base-status").textContent = "Saved for this session.";
+  refreshStatus();
+});
+
+// ------------------------------------------------------------ models
+async function loadModels() {
+  $("models-status").textContent = "Loading…";
+  const r = await apiJSON("/api/models");
+  if (r.error) { $("models-status").textContent = r.error; $("models-status").className = "error"; return; }
+  $("models-status").className = "muted";
+  MODELS = (r.models || []).sort((a, b) => (a.owned_by || "").localeCompare(b.owned_by || "") || a.id.localeCompare(b.id));
+  $("models-status").textContent = `${MODELS.length} models`;
+  renderModelsTable();
+  renderModelPicker();
+  const dl = $("model-list"); dl.replaceChildren(...MODELS.map((m) => el("option", { value: m.id })));
+}
+function renderModelsTable() {
+  const q = $("models-filter").value.toLowerCase();
+  const t = $("models-table");
+  t.replaceChildren(el("tr", {}, el("th", { text: "Model id" }), el("th", { text: "Provider" }), el("th", { text: "" })));
+  for (const m of MODELS.filter((m) => !q || m.id.toLowerCase().includes(q) || (m.owned_by || "").toLowerCase().includes(q))) {
+    t.append(el("tr", {},
+      el("td", {}, el("code", { text: m.id })),
+      el("td", { text: m.owned_by || "" }),
+      el("td", {}, el("button", { class: "secondary", text: "Ask", onclick: () => { $("ask-model").value = m.id; showTab("ask"); $("ask-prompt").focus(); } }))));
+  }
+}
+$("models-load").addEventListener("click", loadModels);
+$("models-filter").addEventListener("input", renderModelsTable);
+
+// ------------------------------------------------------------ ask
+function updateStreamHint() {
+  const isResp = $("ask-api").value === "responses";
+  $("ask-stream").disabled = isResp;
+  $("ask-stream-hint").textContent = isResp ? "Not available for responses." : "";
+}
+$("ask-api").addEventListener("change", updateStreamHint);
+$("ask-prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("ask-go").click(); });
+$("ask-go").addEventListener("click", async () => {
+  const body = {
+    model: $("ask-model").value.trim() || "arena-auto",
+    api: $("ask-api").value,
+    max_tokens: +$("ask-max").value || 1024,
+    stream: $("ask-stream").checked && !$("ask-stream").disabled,
+    system: $("ask-system").value,
+    prompt: $("ask-prompt").value,
+  };
+  if (!body.prompt.trim()) { $("ask-status").textContent = "Write a prompt first."; return; }
+  ["ask-model", "ask-api", "ask-max", "ask-stream", "ask-system"].forEach((id) => save(id, $(id).type === "checkbox" ? $(id).checked : $(id).value));
+  $("ask-go").disabled = true;
+  $("ask-out").textContent = "";
+  $("ask-out").classList.remove("error");
+  $("ask-meta").replaceChildren();
+  const t0 = performance.now();
+  const tick = setInterval(() => { $("ask-status").textContent = `Waiting… ${((performance.now() - t0) / 1000).toFixed(1)}s`; }, 100);
+  try {
+    const res = await api("/api/ask", { method: "POST", body: JSON.stringify(body) });
+    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `HTTP ${res.status}`); }
+    for await (const ev of ndjson(res)) {
+      if (ev.type === "chunk") $("ask-out").textContent += ev.text;
+      else if (ev.type === "done") {
+        const r = ev.result;
+        if (!body.stream) $("ask-out").textContent = r.text;
+        const meta = [["time", fmt(r.latency_s) + "s"], ["first token", r.ttft_s != null ? fmt(r.ttft_s) + "s" : null],
+          ["in", r.input_tokens], ["out", r.output_tokens], ["model", r.routed_model], ["trace", r.trace_id]];
+        $("ask-meta").replaceChildren(...meta.filter(([, v]) => v != null).map(([k, v]) => el("span", {}, k + " ", el("b", { text: String(v) }))));
+      } else if (ev.type === "error") {
+        $("ask-out").classList.add("error");
+        $("ask-out").textContent = `HTTP ${ev.status} ${ev.code || ""}\n${ev.message || ""}` + (ev.trace_id ? `\ntrace ${ev.trace_id}` : "") + (ev.billing_url ? `\nAdd funds: ${ev.billing_url}` : "");
+      }
+    }
+  } catch (e) {
+    $("ask-out").classList.add("error");
+    $("ask-out").textContent = String(e.message || e);
+  } finally {
+    clearInterval(tick);
+    $("ask-status").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(2)}s`;
+    $("ask-go").disabled = false;
+  }
+});
+
+// ------------------------------------------------------------ run suite
+let selectedModels = new Set(load("run-models", ["arena-auto"]));
+let extraModels = new Set(load("run-extra", []));
+function renderModelPicker() {
+  const q = $("run-model-filter").value.toLowerCase();
+  const ids = [...new Map([...MODELS.map((m) => [m.id, m.owned_by]), ...[...extraModels].map((id) => [id, "added"])])];
+  const box = $("run-models");
+  if (!ids.length) return;
+  box.replaceChildren(...ids.filter(([id]) => !q || id.toLowerCase().includes(q)).map(([id, owner]) => {
+    const cb = el("input", { type: "checkbox" });
+    cb.checked = selectedModels.has(id);
+    cb.addEventListener("change", () => { cb.checked ? selectedModels.add(id) : selectedModels.delete(id); save("run-models", [...selectedModels]); countModels(); });
+    return el("label", {}, cb, el("span", { text: id }), owner ? el("span", { class: "owner", text: owner }) : null);
+  }));
+  countModels();
+}
+function countModels() { $("run-model-count").textContent = `(${selectedModels.size} selected)`; }
+$("run-model-filter").addEventListener("input", renderModelPicker);
+$("run-model-add").addEventListener("click", () => {
+  const id = $("run-model-extra").value.trim(); if (!id) return;
+  extraModels.add(id); selectedModels.add(id); save("run-extra", [...extraModels]); save("run-models", [...selectedModels]);
+  $("run-model-extra").value = ""; renderModelPicker();
+});
+
+async function loadPromptFiles() {
+  const r = await apiJSON("/api/prompts");
+  const sel = $("run-file");
+  sel.replaceChildren(el("option", { value: "", text: "(custom, use the text box)" }), ...(r.files || []).map((f) => el("option", { value: f, text: f })));
+  const last = load("run-file", (r.files || [])[0] || "");
+  sel.value = last;
+  if (sel.value) await loadPromptFile(sel.value);
+}
+async function loadPromptFile(name) {
+  const r = await apiJSON("/api/prompts/" + encodeURIComponent(name));
+  if (!r.error) $("run-text").value = r.text;
+}
+$("run-file").addEventListener("change", () => { save("run-file", $("run-file").value); if ($("run-file").value) loadPromptFile($("run-file").value); });
+$("run-text").addEventListener("input", () => { if ($("run-file").value) { $("run-file").value = ""; } });
+
+function rowCells(r) {
+  return [
+    el("td", {}, el("span", { class: "pill " + (r.ok ? "ok" : "err"), text: r.ok ? "ok" : "err" })),
+    el("td", { text: r.prompt_id }),
+    el("td", {}, el("code", { text: r.model })),
+    el("td", { class: "num", text: r.ok ? fmt(r.latency_s) : "–" }),
+    el("td", { class: "num", text: r.ttft_s != null ? fmt(r.ttft_s) : "–" }),
+    el("td", { class: "num", text: r.output_tokens ?? "–" }),
+    el("td", { text: "passed" in r ? (r.passed ? "pass" : "FAIL") : "" }),
+    el("td", { class: r.ok ? "" : "error", text: r.ok ? (r.text || "").slice(0, 80).replace(/\s+/g, " ") : `${r.status} ${r.error}: ${r.message || ""}` }),
+  ];
+}
+const ROW_HEAD = () => el("tr", {}, ...["", "prompt", "model", "time s", "ttft s", "out tok", "check", "reply"].map((h, i) => el("th", { class: [3, 4, 5].includes(i) ? "num" : "", text: h })));
+function addRow(table, r) {
+  const tr = el("tr", { class: "clickable" }, ...rowCells(r));
+  const detail = el("tr", {}, el("td", { colspan: "8" }, el("div", { class: "output", text: r.ok ? r.text : JSON.stringify(r, null, 2) }),
+    el("div", { class: "meta", text: `trace ${r.trace_id || "–"} · in ${r.input_tokens ?? "–"} tokens · routed model ${r.routed_model || "–"}` })));
+  detail.hidden = true;
+  tr.addEventListener("click", () => { detail.hidden = !detail.hidden; });
+  table.append(tr, detail);
+}
+function renderSummary(table, rows) {
+  table.replaceChildren(el("tr", {}, ...["model", "ok", "errors", "p50 s", "max s", "out tokens", "pass"].map((h, i) => el("th", { class: i ? "num" : "", text: h }))));
+  for (const s of rows) table.append(el("tr", {},
+    el("td", {}, el("code", { text: s.model })), el("td", { class: "num", text: s.ok }), el("td", { class: "num", text: s.errors }),
+    el("td", { class: "num", text: fmt(s.p50_s) }), el("td", { class: "num", text: fmt(s.max_s) }),
+    el("td", { class: "num", text: s.output_tokens }), el("td", { class: "num", text: s.graded ? `${s.passed}/${s.graded}` : "–" })));
+}
+
+$("run-go").addEventListener("click", async () => {
+  const models = [...selectedModels];
+  const body = {
+    models,
+    prompts_file: $("run-file").value || null,
+    prompts_text: $("run-file").value ? null : $("run-text").value,
+    api: $("run-api").value,
+    max_tokens: +$("run-max").value || 1024,
+    repeat: +$("run-repeat").value || 1,
+    concurrency: +$("run-conc").value || 2,
+    stream: $("run-stream").checked,
+    out: $("run-out").value.trim() || null,
+  };
+  ["run-api", "run-max", "run-repeat", "run-conc", "run-out", "run-stream"].forEach((id) => save(id, $(id).type === "checkbox" ? $(id).checked : $(id).value));
+  if (!models.length) { $("run-status").textContent = "Pick at least one model."; return; }
+  $("run-go").disabled = true; $("run-stop").disabled = false;
+  $("run-status").className = "muted"; $("run-status").textContent = "Starting…";
+  const rowsT = $("run-rows"); rowsT.replaceChildren(ROW_HEAD());
+  $("run-rows-panel").hidden = false; $("run-summary-panel").hidden = true;
+  const prog = $("run-progress"); prog.hidden = false; prog.value = 0;
+  let done = 0, total = 1;
+  try {
+    const res = await api("/api/run", { method: "POST", body: JSON.stringify(body) });
+    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `HTTP ${res.status}`); }
+    for await (const ev of ndjson(res)) {
+      if (ev.type === "start") { total = ev.data.total; prog.max = total; $("run-outpath").textContent = "Saved to " + ev.data.out; $("run-status").textContent = `0 / ${total}`; }
+      else if (ev.type === "row") { done++; prog.value = done; $("run-status").textContent = `${done} / ${total}`; addRow(rowsT, ev.data); }
+      else if (ev.type === "summary") { renderSummary($("run-summary"), ev.data); $("run-summary-panel").hidden = false; }
+    }
+    $("run-status").textContent = `Finished ${done} / ${total}`;
+  } catch (e) {
+    $("run-status").className = "error"; $("run-status").textContent = String(e.message || e);
+  } finally {
+    $("run-go").disabled = false; $("run-stop").disabled = true;
+  }
+});
+$("run-stop").addEventListener("click", async () => { await apiJSON("/api/cancel", { method: "POST" }); $("run-status").textContent = "Stopping after calls in flight…"; });
+
+// ------------------------------------------------------------ history
+async function loadHistory() {
+  const r = await apiJSON("/api/runs");
+  $("hist-dir").textContent = r.dir ? "Folder: " + r.dir : "";
+  const t = $("hist-list");
+  if (!r.files || !r.files.length) { t.replaceChildren(el("tr", {}, el("td", { class: "muted", text: "No runs yet." }))); return; }
+  t.replaceChildren(...r.files.map((f) => el("tr", { class: "clickable", onclick: () => openRun(f) }, el("td", {}, el("code", { text: f })))));
+}
+async function openRun(name) {
+  const r = await apiJSON("/api/runs/" + encodeURIComponent(name));
+  if (r.error) return;
+  $("hist-detail").hidden = false; $("hist-title").textContent = name;
+  renderSummary($("hist-summary"), r.summary);
+  const t = $("hist-rows"); t.replaceChildren(ROW_HEAD());
+  r.rows.forEach((row) => addRow(t, row));
+}
+$("hist-refresh").addEventListener("click", loadHistory);
+
+// ------------------------------------------------------------ restore + init
+for (const id of ["ask-model", "ask-api", "ask-max", "ask-stream", "ask-system", "run-api", "run-max", "run-repeat", "run-conc", "run-out", "run-stream"]) {
+  const v = load(id, null);
+  if (v == null) continue;
+  if ($(id).type === "checkbox") $(id).checked = v; else $(id).value = v;
+}
+updateStreamHint();
+renderModelPicker();
+(async () => {
+  await refreshStatus();
+  const fromHash = location.hash.slice(1);
+  showTab($("tab-" + fromHash) ? fromHash : status.key_set ? load("tab", "ask") : "settings");
+  loadPromptFiles();
+  if (status.key_set) loadModels();
+})();
+</script>
+</body>
+</html>

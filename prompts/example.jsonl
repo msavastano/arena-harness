@@ -1,0 +1,5 @@
+# One prompt per line. Fields: id, prompt (string or chat messages), optional system, max_tokens, expect (substring check).
+{"id": "arith", "prompt": "What is 17 * 23? Reply with just the number.", "expect": "391", "max_tokens": 32}
+{"id": "fizzbuzz", "prompt": "Write a Python function fizzbuzz(n) that returns a list of strings for 1..n. Code only.", "expect": "def fizzbuzz"}
+{"id": "json", "system": "You only reply with valid JSON.", "prompt": "Give me an object with keys name and language for a famous programmer.", "expect": "{"}
+{"id": "explain", "prompt": "In two sentences, explain what an HTTP 429 means and how a client should handle it."}
